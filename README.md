@@ -1,103 +1,110 @@
-# Sincronizador de Arquivos em Tempo Real
+# Sincronizador de Arquivos
 
-Script em Python para monitoramento e sincronização automática de arquivos e pastas em tempo real utilizando a biblioteca [Watchdog](https://github.com/gorakhargosh/watchdog). Ideal para espelhar relatórios e diretórios locais em pastas de rede ou sincronizadores de nuvem (como Google Drive, OneDrive ou Dropbox).
+Projeto para sincronização periódica de um arquivo específico entre uma unidade de rede e dois destinos locais no Windows, usando o `Robocopy`.
 
----
+O arquivo ativo do projeto é o `sincronizador.bat`. A implementação em Python mantida na pasta `obsoleto/` não é utilizada pela configuração atual.
 
-## 🚀 Funcionalidades
+## Funcionalidades
 
-- **Monitoramento em Tempo Real:** Detecta eventos de criação (`on_created`) e alteração (`on_modified`) de arquivos.
-- **Suporte Recursivo:** Monitora subpastas e replica a mesma estrutura de diretórios na pasta de destino.
-- **Filtros Configuráveis:** Ignora arquivos temporários por prefixo (ex.: `~$` do Microsoft Office) e por extensão (ex.: `.tmp`, `.crdownload`).
-- **Tempo de Espera para Gravação:** Evita erros de arquivo bloqueado (*file lock*) aguardando o término da escrita antes da cópia.
-- **Preservação de Metadados:** Utiliza `shutil.copy2` para preservar datas de criação e modificação dos arquivos.
-- **Execução Facilitada:** Acompanha arquivo de lote (`.bat`) para inicialização com um clique no Windows.
+- Monitora uma unidade de origem em intervalos configuráveis.
+- Copia apenas o arquivo definido pela variável `ARQUIVO`.
+- Sincroniza para até dois destinos locais.
+- Usa `/XO` para não sobrescrever arquivos existentes no destino quando já são mais novos ou têm o mesmo conteúdo/idade.
+- Registra atualizações e erros no terminal.
+- Repete a sincronização automaticamente até o usuário fechar a janela.
 
----
-
-## 📁 Estrutura do Projeto
+## Estrutura do Projeto
 
 ```text
-├── app.py              # Script principal com a lógica do Watchdog e cópia de arquivos
-├── config.json         # Arquivo de configuração (caminhos, filtros e tempos)
-├── sincronizador.bat   # Script em lote para inicialização rápida no Windows
-└── README.md           # Documentação do projeto
+SincronismoLocal/
+├── sincronizador.bat  # Script ativo de sincronização
+├── README.md          # Documentação do projeto
+└── obsoleto/
+    ├── app.py         # Implementação antiga baseada em Python/Watchdog
+    ├── config.json    # Configuração antiga do Python
+    └── sincronizador.bat # Inicializador antigo do app.py
 ```
 
----
+## Configuração Atual
 
-## 🛠️ Pré-requisitos
+Abra `sincronizador.bat` e altere os valores na seção **CONFIGURAÇÕES**:
 
-- **Python 3.8** ou superior instalado no sistema.
-- Biblioteca **Watchdog**:
-
-```bash
-pip install watchdog
+```bat
+set "ORIGEM=D:"
+set "DESTINO=C:\caminho\destino\"
+set "DESTINO2=C:\caminho\destino2\"
+set "ARQUIVO=produtosTXT.txt"
+set "INTERVALO=120"
 ```
 
----
+| Variável | Descrição |
+| :--- | :--- |
+| `ORIGEM` | Unidade ou pasta de onde o arquivo será copiado. |
+| `DESTINO` | Primeira pasta de destino. |
+| `DESTINO2` | Segunda pasta de destino. Deixe em branco para desativar: `set "DESTINO2="`. |
+| `ARQUIVO` | Nome do arquivo monitorado, por exemplo `produtos_rp.txt`. |
+| `INTERVALO` | Tempo em segundos entre duas verificações. |
 
-## ⚙️ Configuração (`config.json`)
+> Os caminhos com espaços são aceitos porque são utilizados entre aspas.
 
-Antes de iniciar a execução, ajuste o arquivo `config.json` de acordo com os diretórios desejados:
+## Pré-requisitos
 
-```json
-{
-    "origem": "C:\\caminho\\para\\pasta_origem",
-    "destino": "C:\\caminho\\para\\pasta_destino",
-    "tempo_espera_gravacao": 1.0,
-    "recursivo": true,
-    "ignorar_prefixos": [
-        "~$"
-    ],
-    "ignorar_extensoes": [
-        ".tmp",
-        ".crdownload"
-    ]
-}
+- Windows.
+- Robocopy disponível no sistema (integrado às versões modernas do Windows).
+- Unidade ou pasta de origem acessível.
+- Permissão de leitura na origem e de gravação nos destinos.
+
+## Como Usar
+
+1. Confirme os caminhos e o nome do arquivo em `sincronizador.bat`.
+2. Verifique se a unidade `X:` está acessível.
+3. Execute o arquivo `sincronizador.bat` com um clique ou pelo terminal:
+
+```powershell
+.\sincronizador.bat
 ```
 
-### Parâmetros:
+4. Para encerrar o monitoramento, feche a janela ou pressione `Ctrl + C`.
 
-| Parâmetro | Tipo | Descrição |
-| :--- | :--- | :--- |
-| `origem` | `string` | Caminho absoluto da pasta que será monitorada. |
-| `destino` | `string` | Caminho absoluto da pasta onde os arquivos serão replicados. |
-| `tempo_espera_gravacao` | `float` | Segundos de espera antes de copiar o arquivo (garante que o processo de escrita terminou). |
-| `recursivo` | `boolean` | Se `true`, monitora todas as subpastas dentro da pasta de origem. |
-| `ignorar_prefixos` | `list` | Lista de prefixos de arquivos a ignorar (ex.: `~$` para travas do Office). |
-| `ignorar_extensoes` | `list` | Lista de extensões a ignorar durante a cópia (ex.: `.tmp`, `.crdownload`). |
+O script verifica a existência do arquivo na origem antes de continuar o monitoramento visual. Cada destino também é validado antes do início do processo.
 
-> **Nota para Windows:** Ao definir caminhos no JSON, utilize barras invertidas duplas (`\\`) ou barras normais (`/`).
+## Funcionamento do Robocopy
 
----
+Cada ciclo executa, por exemplo:
 
-## ▶️ Como Usar
-
-### Opção 1: Linha de comando
-
-Abra o terminal na pasta do projeto e execute:
-
-```bash
-python app.py
+```bat
+robocopy "D:" "C:\caminho\destino" "produtosTXT.txt" /XO /R:2 /W:1
 ```
 
-### Opção 2: Arquivo Batch (`sincronizador.bat`)
+- `/XO`: evita substituir arquivos de destino mais novos que os da origem.
+- `/R:2`: tenta novamente duas vezes em caso de falha.
+- `/W:1`: aguarda um segundo entre as tentativas.
 
-Dê dois cliques no arquivo `sincronizador.bat`. Ele iniciará o terminal com saída desbufferizada (`-u`), exibindo os logs em tempo real.
+Os arquivos temporários `robo1.log` e `robo2.log` são armazenados na pasta temporária do usuário durante a execução.
 
-> **Importante:** Se você mover a pasta do projeto, atualize o caminho do `app.py` dentro de `sincronizador.bat`.
+## Códigos de Saída do Robocopy
 
----
+Os códigos abaixo de `8` são tratados pelo script como execução sem erro considerado grave:
 
-## 📝 Exemplo de Saída dos Logs
+- `0`: nenhuma alteração necessária.
+- `1`: pelo menos um arquivo foi copiado ou atualizado.
+- Valores maiores ou iguais a `8`: falha ou erro grave.
 
-```text
-[03/11/2026 00:20:15] Iniciando monitoramento em: C:\Users\Downloads\teste_local
-[03/11/2026 00:20:15] Destino configurado: C:\Users\Downloads\teste_drive
-[03/11/2026 00:21:02] [Criação] Atualizado no Drive: relatorio_mensal.xlsx
-[03/11/2026 00:21:40] [Alteração] Atualizado no Drive: notas.txt
-```
+## Solução de Problemas
 
-Para interromper a execução, pressione `Ctrl + C` no terminal.
+### A origem não está disponível
+
+- Confirme se a unidade `X:` está montada.
+- Confirme se o usuário atual possui acesso à rede.
+- Confirme se o arquivo definido em `ARQUIVO` existe na origem.
+
+### O destino não foi encontrado
+
+O script será encerrado se o primeiro destino não existir. Para o segundo destino, ele também será encerrado caso `DESTINO2` esteja configurado e a pasta não exista.
+
+Verifique se os caminhos em `DESTINO` e `DESTINO2` estão corretos e se você possui permissão de gravação.
+
+### Uma cópia falha
+
+O script tenta novamente duas vezes com intervalo de um segundo. Verifique a unidade de rede, bloqueios de arquivos e o log exibido no terminal.
 
